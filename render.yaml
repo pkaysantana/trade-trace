@@ -1,4 +1,4 @@
-# Render deployment configuration
+# Experimental Render deployment scaffold. Not validated in CI.
 services:
   - type: web
     name: tradetrace-api
@@ -16,12 +16,11 @@ services:
           name: tradetrace-redis
           property: connectionString
 
+  - type: redis
+    name: tradetrace-redis
+    maxmemoryPolicy: allkeys-lru
+
 databases:
   - name: tradetrace-db
     databaseName: tradetrace
     user: tradetrace
-
-services:
-  - type: redis
-    name: tradetrace-redis
-    maxmemoryPolicy: allkeys-lru

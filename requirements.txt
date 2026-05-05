@@ -1,32 +1,28 @@
-# TradeTrace - Production FastAPI + PostgreSQL + Redis
-# Generated for hackathon reproducibility (Daniel excellence)
+# TradeTrace backend/API prototype dependencies
 # Run: pip install -r requirements.txt
 
-# Core API Framework (pinned for stability)
+# API framework
 fastapi==0.104.1
 uvicorn[standard]==0.24.0
 
-# Database (SQLAlchemy + PostgreSQL)
+# Optional persistence scaffold
 sqlalchemy==2.0.23
 psycopg2-binary==2.9.9
 alembic==1.13.1
 
-# Redis Cache (leaderboard performance)
+# Optional cache scaffold
 redis==5.0.1
 
-# Data Validation & Types
+# Data validation and types
 pydantic==2.5.0
 python-multipart==0.0.6
 typing-extensions==4.8.0
 
-# HTTP Client (Hyperliquid API calls)
+# HTTP clients / Hyperliquid gateway
 httpx==0.25.2
 hyperliquid-python-sdk==0.10.0
-
-# Async Support
 aiohttp==3.9.1
 
-# Development (remove for production)
+# Tests
 pytest==7.4.3
 pytest-asyncio==0.21.1
-httpx==0.25.2  # Test client

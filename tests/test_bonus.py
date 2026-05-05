@@ -1,7 +1,7 @@
 """
-Tests for Bonus Features - Hyperliquid Challenge
+Tests for analytics API endpoints
 
-Tests the high-impact bonus endpoints:
+Tests the prototype analytics endpoints:
 - /v1/deposits
 - /v1/pnl (portfolio mode)
 - /v1/positions/current
@@ -127,7 +127,7 @@ async def test_fair_leaderboard(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_fair_leaderboard_with_time_range(client: AsyncClient):
-    """Test /v1/leaderboard/fair with competition time range."""
+    """Test /v1/leaderboard/fair with analysis time range."""
     resp = await client.get(
         "/v1/leaderboard/fair?coin=BTC&fromMs=1700000000000&toMs=1710000000000"
     )
@@ -149,7 +149,7 @@ async def test_fair_leaderboard_roi_sorting(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_health_still_works(client: AsyncClient):
-    """Verify health endpoint still works after bonus additions."""
+    """Verify health endpoint still works after analytics additions."""
     resp = await client.get("/health")
     assert resp.status_code == 200
     assert resp.json()["status"] == "healthy"
@@ -157,7 +157,7 @@ async def test_health_still_works(client: AsyncClient):
 
 @pytest.mark.asyncio
 async def test_existing_endpoints_still_work(client: AsyncClient):
-    """Verify existing endpoints weren't broken by bonus additions."""
+    """Verify existing endpoints weren't broken by analytics additions."""
     # Test trades
     resp = await client.get(f"/v1/trades?user={TEST_USER}&coin=BTC")
     assert resp.status_code == 200

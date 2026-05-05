@@ -12,7 +12,7 @@ from src.core.interfaces.datasource import IDataSource
 from src.infrastructure.gateways.hl_public_api import HLPublicGateway
 from src.core.entities.trade import TradeResponse
 from src.core.entities.position import PositionResponse, PortfolioPnLResponse
-from src.core.entities.leaderboard import LeaderboardEntry, PnLResponse
+from src.core.entities.leaderboard import LeaderboardEntry
 from src.core.entities.deposit import DepositResponse, DepositsAggregateResponse
 from src.core.use_cases.position_reconstructor import PositionReconstructor
 
@@ -28,7 +28,7 @@ tags_metadata = [
     {"name": "Health", "description": "API health and status"},
     {"name": "Trades", "description": "Raw trade data from Hyperliquid"},
     {"name": "Positions", "description": "Position reconstruction and history"},
-    {"name": "Leaderboard", "description": "Trader rankings and competition"},
+    {"name": "Leaderboard", "description": "Trader rankings and analytics"},
     {"name": "Analytics", "description": "PnL, deposits, and statistics"},
     {"name": "Admin", "description": "Data sync and management"},
 ]
@@ -36,7 +36,7 @@ tags_metadata = [
 app = FastAPI(
     title="TradeTrace API",
     version="1.2.0",
-    description="🚀 Position reconstruction & leaderboard API for Hyperliquid with builder attribution tracking",
+    description="Backend/API prototype for Hyperliquid trade-ledger analysis and position reconstruction.",
     openapi_tags=tags_metadata,
     docs_url="/docs",
     redoc_url="/redoc"
@@ -110,7 +110,7 @@ def get_datasource() -> IDataSource:
 
 @app.get("/health", tags=["Health"])
 async def health():
-    return {"status": "healthy", "version": "1.2.0", "mode": "Hyperliquid Public API via Gateway"}
+    return {"status": "healthy", "version": "1.2.0", "mode": "api"}
 
 @app.get("/v1/stats", tags=["Health"])
 async def get_stats():
@@ -125,7 +125,7 @@ async def get_stats():
         "features": [
             "Position Reconstruction",
             "Builder Attribution",
-            "Real-time Leaderboard",
+            "Leaderboard",
             "Deposit Tracking",
             "Portfolio PnL",
             "Redis Caching"
@@ -167,7 +167,7 @@ async def get_trades(
 ):
     """Fetch raw trade fills for a user and coin."""
     trades = await gateway.get_trades(user, coin, fromMs, toMs)
-    return trades if trades else []
+    return trades or []
 
 @app.get("/v1/positions/history", response_model=List[PositionResponse], tags=["Positions"])
 async def get_positions_history(
@@ -179,7 +179,7 @@ async def get_positions_history(
     gateway: IDataSource = Depends(get_datasource)
 ):
     trades = await gateway.get_trades(user, coin, fromMs, toMs)
-    positions = PositionReconstructor.reconstruct(trades)
+    positions = PositionReconstructor.reconstruct(trades or [])
     
     if builderOnly:
         # Filter to only show positions that are NOT tainted
@@ -200,7 +200,7 @@ async def get_leaderboard(
     gateway: IDataSource = Depends(get_datasource)
 ):
     """
-    Real-time Leaderboard:
+    Leaderboard:
     Scans active users, calculates their builder-specific PnL, and ranks them.
     Cached for 60s.
     """
@@ -213,7 +213,7 @@ async def get_leaderboard(
 
     # 1. Get active users
     # We use 0 as start_time to get default list for now
-    users = await gateway.get_active_users(coin, 0)
+    users = await gateway.get_active_users(coin, 0) or []
     
     entries = []
     
@@ -269,7 +269,7 @@ async def get_leaderboard(
         
         # 6. Calculate ROE
         # EffectiveCap = max(Equity, 1000)
-        equity = await gateway.get_historical_equity(user, 0)
+        equity = await gateway.get_historical_equity(user, 0) or 0.0
         effective_cap = max(equity, 1000.0)
         roi = (net_pnl / effective_cap) * 100.0
         
@@ -343,7 +343,7 @@ async def sync_data(
             except Exception as e:
                 logger.error(f"Failed to persist trades/positions for {user}: {e}")
 
-        # 2. Deposits (Bonus Feature)
+        # 2. Deposits (Analytics feature)
         deposits = await gateway.get_user_deposits(user)
         if deposits:
             try:
@@ -358,7 +358,7 @@ async def sync_data(
 
 
 # =============================================================================
-# BONUS ENDPOINTS - Hyperliquid Challenge High-Impact Features
+# ANALYTICS ENDPOINTS - prototype trade-ledger views
 # =============================================================================
 
 @app.get("/v1/deposits", response_model=DepositsAggregateResponse, tags=["Analytics"])
@@ -366,13 +366,13 @@ async def get_deposits(
     user: str = Query(..., description="User wallet address"),
     fromMs: Optional[int] = Query(None, description="Start timestamp (ms)"),
     toMs: Optional[int] = Query(None, description="End timestamp (ms)"),
-    gateway: HLPublicGateway = Depends(get_datasource)
+    gateway: IDataSource = Depends(get_datasource)
 ):
     """
-    BONUS: Fetch user deposit/withdrawal history.
-    Enables fair competition filtering by tracking capital inflows during comp period.
+    Fetch user deposit/withdrawal history.
+    Supports deposit-aware analysis by tracking capital inflows during a selected time range.
     """
-    deposits = await gateway.get_user_deposits(user, fromMs, toMs)
+    deposits = await gateway.get_user_deposits(user, fromMs, toMs) or []
     
     total_deposits = sum(d.amount for d in deposits if d.amount > 0)
     total_withdrawals = abs(sum(d.amount for d in deposits if d.amount < 0))
@@ -393,10 +393,10 @@ async def get_deposits(
 async def get_pnl(
     user: str = Query(..., description="User wallet address"),
     coin: Optional[str] = Query(None, description="Coin symbol or 'portfolio' for all"),
-    gateway: HLPublicGateway = Depends(get_datasource)
+    gateway: IDataSource = Depends(get_datasource)
 ):
     """
-    BONUS: Calculate PnL for single coin or entire portfolio.
+    Calculate PnL for single coin or entire portfolio.
     Use coin=portfolio or omit coin for portfolio-level aggregation.
     """
     # Portfolio mode: aggregate across multiple coins
@@ -418,7 +418,7 @@ async def get_pnl(
                 
                 # Get current unrealized PnL
                 current_pos = await gateway.get_current_position(user, c)
-                unrealized = current_pos.get("unrealizedPnl", 0) if current_pos else 0
+                unrealized = current_pos.get("unrealizedPnl", 0) if isinstance(current_pos, dict) else 0
                 
                 results[c] = {
                     "realized_pnl": realized,
@@ -454,7 +454,7 @@ async def get_pnl(
     fees = sum(t.fee for t in trades)
     
     current_pos = await gateway.get_current_position(user, coin)
-    unrealized = current_pos.get("unrealizedPnl", 0) if current_pos else 0
+    unrealized = current_pos.get("unrealizedPnl", 0) if isinstance(current_pos, dict) else 0
     
     return {
         "user": user,
@@ -471,29 +471,29 @@ async def get_pnl(
 async def get_current_position(
     user: str = Query(..., description="User wallet address"),
     coin: str = Query(..., description="Coin symbol"),
-    gateway: HLPublicGateway = Depends(get_datasource)
+    gateway: IDataSource = Depends(get_datasource)
 ):
     """
-    BONUS: Get current live position with risk metrics (liqPx, marginUsed%).
+    Get current position with risk metrics when the datasource provides them.
     """
     position = await gateway.get_current_position(user, coin)
     
-    if not position:
+    if not isinstance(position, dict) or not position:
         return {"user": user, "coin": coin, "hasPosition": False}
     
-    # Calculate margin used percentage
-    account_value = await gateway.get_account_value(user)
+    # Calculate margin used percentage; missing/zero account value should not fail.
+    account_value = await gateway.get_account_value(user) or 0.0
     margin_used_pct = position.get("marginUsed", 0) / account_value if account_value > 0 else 0
     
     return {
         "user": user,
         "coin": coin,
         "hasPosition": True,
-        "netSize": position["netSize"],
-        "entryPx": position["entryPx"],
-        "liqPx": position["liqPx"],
-        "unrealizedPnl": position["unrealizedPnl"],
-        "leverage": position["leverage"],
+        "netSize": position.get("netSize", 0),
+        "entryPx": position.get("entryPx"),
+        "liqPx": position.get("liqPx"),
+        "unrealizedPnl": position.get("unrealizedPnl", 0),
+        "leverage": position.get("leverage"),
         "marginUsedPct": round(margin_used_pct, 4)
     }
 
@@ -502,15 +502,15 @@ async def get_current_position(
 async def get_fair_leaderboard(
     coin: str = Query(..., description="Token Symbol"),
     metric: str = Query("pnl", description="'pnl' or 'roi'"),
-    fromMs: Optional[int] = Query(None, description="Competition start time"),
-    toMs: Optional[int] = Query(None, description="Competition end time"),
-    gateway: HLPublicGateway = Depends(get_datasource)
+    fromMs: Optional[int] = Query(None, description="Analysis start time"),
+    toMs: Optional[int] = Query(None, description="Analysis end time"),
+    gateway: IDataSource = Depends(get_datasource)
 ):
     """
-    BONUS: Deposit-adjusted leaderboard for fair competition.
-    Adjusts ROE calculation based on deposits during competition period.
+    Deposit-adjusted leaderboard prototype.
+    Adjusts ROE calculation based on deposits during analysis period.
     """
-    users = await gateway.get_active_users(coin, 0)
+    users = await gateway.get_active_users(coin, 0) or []
     entries = []
     
     for user in users:
@@ -526,11 +526,11 @@ async def get_fair_leaderboard(
             net_pnl = realized_pnl - fees
             
             # Get deposits during period for fair scoring
-            deposits = await gateway.get_user_deposits(user, fromMs, toMs)
+            deposits = await gateway.get_user_deposits(user, fromMs, toMs) or []
             deposit_total = sum(d.amount for d in deposits if d.amount > 0)
             
             # Fair ROE: PnL / (starting_capital + mid-comp deposits)
-            starting_equity = await gateway.get_historical_equity(user, fromMs or 0)
+            starting_equity = await gateway.get_historical_equity(user, fromMs or 0) or 0.0
             effective_capital = starting_equity + deposit_total
             fair_roi = (net_pnl / effective_capital) * 100 if effective_capital > 0 else 0
             

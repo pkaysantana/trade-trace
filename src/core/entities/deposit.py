@@ -1,37 +1,36 @@
 """
-Deposit Entity for TradeTrace
+Deposit entity for TradeTrace.
 
-Tracks user deposits for fair competition filtering.
+Tracks user deposits and withdrawals for deposit-adjusted leaderboard views.
 """
-from pydantic import BaseModel
-from decimal import Decimal
 from typing import Optional
+
+from pydantic import BaseModel, ConfigDict
 
 
 class DepositResponse(BaseModel):
-    """
-    Represents a single deposit/withdrawal event.
-    """
+    """Represents a single deposit/withdrawal event."""
+
     timestamp_ms: int
-    asset: str  # e.g., "USDC"
-    amount: float  # Positive = deposit, Negative = withdrawal
+    asset: str
+    amount: float
     tx_hash: Optional[str] = None
-    
-    class Config:
-        json_schema_extra = {
+
+    model_config = ConfigDict(
+        json_schema_extra={
             "example": {
                 "timestamp_ms": 1705000000000,
                 "asset": "USDC",
                 "amount": 10000.0,
-                "tx_hash": "0xabc123..."
+                "tx_hash": "0xabc123...",
             }
         }
+    )
 
 
 class DepositsAggregateResponse(BaseModel):
-    """
-    Aggregated deposit data for a user.
-    """
+    """Aggregated deposit data for a user."""
+
     total_deposits: float
     total_withdrawals: float
     net_transfers: float
