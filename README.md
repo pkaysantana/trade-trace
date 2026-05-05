@@ -1,265 +1,92 @@
-# 🚀 TradeTrace - Hyperliquid Position Reconstruction API
+# TradeTrace
 
-[![API Version](https://img.shields.io/badge/API-v1.1.0-blue)](http://localhost:8000/docs)
-[![Docker](https://img.shields.io/badge/Docker-Ready-green)](docker-compose.yml)
-[![License](https://img.shields.io/badge/License-MIT-yellow)](LICENSE)
+TradeTrace is an early backend/API prototype for analyzing Hyperliquid trade-ledger data. It focuses on reconstructing position history from fills, calculating simple PnL metrics, and demonstrating deposit-adjusted leaderboard logic behind a FastAPI interface.
 
-**TradeTrace** is a high-performance API for reconstructing trading positions from Hyperliquid fills data, with builder attribution tracking for fair competition leaderboards.
+This is not presented as a deployed trading system. PostgreSQL, Redis, Docker, Render, and Railway files are included as optional scaffolding, but the verified path in this repo is the local FastAPI app and deterministic offline test suite.
 
-## ✨ Features
+## Implemented
 
-### Core Features
-- **Position Reconstruction** - Rebuild position history from trade fills
-- **Builder Attribution** - Track "tainted" vs "clean" position lifecycles
-- **Leaderboard API** - Rank traders by PnL/ROI with builder filtering
-- **Historical Snapshots** - Query position state at any point in time
-- **Postgres Persistence** - Durable storage with TimescaleDB
+- FastAPI endpoints for health, raw trades, reconstructed position history, current position view, simple PnL, deposits, leaderboard, and deposit-adjusted leaderboard.
+- A datasource interface (`IDataSource`) so routes can run against the live Hyperliquid gateway, a persistence-backed repository, or deterministic test fakes.
+- Position reconstruction from normalized trade fills, including lifecycle taint flags for builder-attribution experiments.
+- API tests that use dependency-injected fake data and do not call the live Hyperliquid API.
+- Optional Redis cache wrapper and PostgreSQL repository scaffolding.
 
-### Bonus Features 🔥
-- **Deposit Tracking** (`/v1/deposits`) - Fair competition filtering
-- **Portfolio PnL** (`/v1/pnl`) - Multi-coin aggregation
-- **Live Risk Metrics** (`/v1/positions/current`) - liqPx, marginUsed%
-- **Fair Leaderboard** (`/v1/leaderboard/fair`) - Deposit-adjusted scoring
+## Repository layout
 
-### Production Features (v1.2.0) ⚡
-- **Rate Limiting** - 60 requests/minute per IP
-- **Request Logging** - All requests logged with timing
-- **API Statistics** (`/v1/stats`) - Uptime, request counts
-- **Demo Helper** (`/v1/demo`) - Sample wallets and quick test links
-- **Error Handling** - Clean JSON error responses
-- **Swagger Tags** - Organized API documentation
-
----
-
-## 🏗️ Architecture
-
-```
+```text
 src/
-├── api/
-│   └── main.py              # FastAPI endpoints
-├── core/
-│   ├── entities/            # Domain models (Trade, Position, Deposit)
-│   ├── interfaces/          # Abstract datasource interface
-│   └── use_cases/           # Position reconstruction logic
-└── infrastructure/
-    ├── gateways/            # Hyperliquid API integration
-    └── persistence/         # PostgreSQL repository
+  api/main.py                         FastAPI app and route handlers
+  core/entities/                      Pydantic response/domain models
+  core/interfaces/datasource.py       Datasource abstraction used by routes
+  core/use_cases/                     Position/PnL/taint logic
+  infrastructure/gateways/            Live Hyperliquid gateway and local mock
+  infrastructure/cache/               Optional Redis cache wrapper
+  infrastructure/persistence/         Optional PostgreSQL repository scaffold
+tests/                                Offline API tests with fake datasource
 ```
 
----
-
-## 🚀 Quick Start
-
-### Prerequisites
-- Docker & Docker Compose
-- WSL2 (Windows) or Linux/macOS
-
-### 1. Clone & Run
+## Setup
 
 ```bash
-git clone https://github.com/pkaysantana/trade-trace.git
-cd trade-trace
-
-# Start all services
-docker-compose up --build -d
-
-# Verify
-curl http://localhost:8000/health
-```
-
-### 2. Test Endpoints
-
-```bash
-# Health check
-curl http://localhost:8000/health
-
-# Get position history
-curl "http://localhost:8000/v1/positions/history?user=0x31ca8395cf837de08b24da3f660e77761dfb974b&coin=BTC"
-
-# Get leaderboard
-curl "http://localhost:8000/v1/leaderboard?coin=BTC"
-
-# Portfolio PnL (Bonus)
-curl "http://localhost:8000/v1/pnl?user=0x31ca8395cf837de08b24da3f660e77761dfb974b"
-
-# Sync to database
-curl -X POST "http://localhost:8000/v1/sync?coin=BTC"
-```
-
-### 3. View API Docs
-Open [http://localhost:8000/docs](http://localhost:8000/docs) for interactive Swagger UI.
-
----
-
-## 📡 API Endpoints
-
-| Endpoint | Method | Description |
-|----------|--------|-------------|
-| `/health` | GET | Health check |
-| `/v1/stats` | GET | API statistics (uptime, requests) |
-| `/v1/demo` | GET | Demo helper with sample wallets |
-| `/v1/trades` | GET | Raw trade fills |
-| `/v1/positions/history` | GET | Reconstructed position snapshots |
-| `/v1/positions/current` | GET | Live position with risk metrics |
-| `/v1/leaderboard` | GET | Ranked traders by PnL/ROI |
-| `/v1/leaderboard/fair` | GET | Deposit-adjusted leaderboard |
-| `/v1/deposits` | GET | User deposit/withdrawal history |
-| `/v1/pnl` | GET | PnL calculation (single/portfolio) |
-| `/v1/sync` | POST | Sync & persist to database |
-
----
-
-## 🔧 Configuration
-
-### Environment Variables
-
-| Variable | Default | Description |
-|----------|---------|-------------|
-| `DATABASE_URL` | `postgresql://user:pass@postgres:5432/tradetrace` | PostgreSQL connection |
-| `USE_TESTNET` | `false` | Use Hyperliquid testnet |
-
-### Docker Services
-
-| Service | Port | Image |
-|---------|------|-------|
-| API | 8000 | `python:3.11-slim` |
-| PostgreSQL | 5432 | `timescale/timescaledb:latest-pg16` |
-| Redis | 6379 | `redis:7-alpine` |
-
----
-
-## 🧪 Testing
-
-```bash
-# Run unit tests
-docker exec -it trade-trace-1_api_1 pytest tests/ -v
-
-# Or locally with venv
-python -m venv venv
-source venv/bin/activate  # or venv\Scripts\activate on Windows
+python -m venv .venv
+source .venv/bin/activate  # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-pytest tests/ -v
+pytest -q
+uvicorn src.api.main:app --reload
 ```
 
----
+Open `http://localhost:8000/docs` for Swagger UI once the app is running.
 
-## 🌐 Deployment
+## Useful endpoints
 
-### Local Demo (Recommended)
+| Endpoint | Purpose |
+| --- | --- |
+| `GET /health` | Local health check; does not depend on external services. |
+| `GET /v1/trades?user=...&coin=BTC` | Normalized trade fills from the configured datasource. |
+| `GET /v1/positions/history?user=...&coin=BTC` | Position snapshots reconstructed from fills. |
+| `GET /v1/pnl?user=...&coin=BTC` | Simple single-coin PnL view. Omit `coin` or use `coin=portfolio` for a small fixed coin set. |
+| `GET /v1/deposits?user=...` | Deposit/withdrawal aggregate from the datasource. |
+| `GET /v1/positions/current?user=...&coin=BTC` | Current position/risk fields when provided by the datasource. |
+| `GET /v1/leaderboard?coin=BTC` | PnL/ROI leaderboard over the datasource's active-user set. |
+| `GET /v1/leaderboard/fair?coin=BTC` | Deposit-adjusted leaderboard prototype. |
+
+## Testing
+
 ```bash
-# Start all services with Docker Compose
-docker-compose up --build -d
-
-# Verify API is running
-curl http://localhost:8000/health
-
-# View Swagger docs
-open http://localhost:8000/docs
+pytest -q
+python -m compileall src tests
 ```
 
-### Cloud Deployment (Optional)
-Cloud deployment via Railway/Render is supported but requires:
-- DATABASE_URL environment variable (Neon PostgreSQL ready)
-- REDIS_URL for caching (optional)
+The API tests override `get_datasource` with a deterministic fake datasource in `tests/conftest.py`. They are intended to be reliable offline and should not instantiate `HLPublicGateway` or call `api.hyperliquid.xyz`.
 
-See `railway.json` and `render.yaml` for configuration templates.
+No live integration tests are enabled by default. If live Hyperliquid integration tests are added later, they should be marked as integration tests and skipped unless an explicit environment variable such as `RUN_INTEGRATION_TESTS=1` is set.
 
----
+## Configuration
 
-## 📊 Database Schema
+| Variable | Required | Notes |
+| --- | --- | --- |
+| `DATABASE_URL` | No | Enables the optional `/v1/sync` persistence path when a compatible PostgreSQL database is available. |
+| `REDIS_URL` | No | Enables best-effort leaderboard caching. If unavailable, caching is disabled. |
+| `USE_TESTNET` | No | Listed for future configuration; the current default datasource constructor uses mainnet unless changed in code. |
 
-```sql
--- Position snapshots table
-CREATE TABLE positionsnapshots (
-    timeMs BIGINT,
-    netSize DECIMAL,
-    avgEntryPx DECIMAL,
-    tainted BOOLEAN,
-    "user" VARCHAR,
-    coin VARCHAR,
-    lifecycleId BIGINT
-);
+## Deployment scaffolding
 
--- Trades table (v1.2.0)
-CREATE TABLE trades (
-    time_ms BIGINT,
-    coin VARCHAR,
-    side VARCHAR,
-    sz DECIMAL,
-    px DECIMAL,
-    fee DECIMAL,
-    closed_pnl DECIMAL,
-    builder_id VARCHAR,
-    hash VARCHAR,
-    "user" VARCHAR
-);
+- `Dockerfile` runs the FastAPI app with Uvicorn.
+- `docker-compose.yml` starts the API with PostgreSQL and Redis containers for local experimentation.
+- `render.yaml` and `railway.json` are deployment scaffolds only; they are not validated by the test suite.
 
--- Deposits table (v1.2.0)
-CREATE TABLE deposits (
-    timestamp_ms BIGINT,
-    asset VARCHAR,
-    amount DECIMAL,
-    tx_hash VARCHAR,
-    "user" VARCHAR
-);
-```
+Do not treat these files as evidence of a validated deployment without separately verifying environment variables, database migrations/schema, live gateway access, and service health in the target platform.
 
----
+## Limitations and future work
 
-## 🏆 Hyperliquid Challenge Compliance
+- Active-user discovery in the live gateway is focused/stubbed rather than a complete market-wide scanner.
+- Historical equity is simplified; accurate ROI would require reliable equity snapshots or a more complete ledger model.
+- The live Hyperliquid gateway depends on network access and third-party API availability.
+- PostgreSQL and Redis are optional scaffolds and are not covered by the default offline test suite.
+- Builder attribution logic is a prototype and should be made configurable before real use.
+- Portfolio PnL uses a small fixed list of coins rather than discovering a user's complete universe.
 
-| Requirement | Status |
-|-------------|--------|
-| Position reconstruction | ✅ |
-| Builder attribution | ✅ |
-| Leaderboard with ROE | ✅ |
-| REST API | ✅ |
-| Docker deployment | ✅ |
-| PostgreSQL persistence | ✅ |
-| Deposit tracking (Bonus) | ✅ |
-| Portfolio PnL (Bonus) | ✅ |
-| Risk metrics (Bonus) | ✅ |
-| Fair leaderboard (Bonus) | ✅ |
+## License
 
----
-
-## 📝 Changelog
-
-### v1.2.0 (Current)
-- Added rate limiting (60 req/min)
-- Added request logging with timing
-- Added `/v1/stats` endpoint
-- Added `/v1/demo` endpoint with sample wallets
-- Added OpenAPI tags for organized Swagger docs
-- Added global error handling
-- Added trades and deposits tables to persistence
-- Added Redis caching for leaderboard (60s TTL)
-
-### v1.1.0
-- Added `/v1/deposits` endpoint
-- Added `/v1/pnl` with portfolio aggregation
-- Added `/v1/positions/current` with liqPx, marginUsed%
-- Added `/v1/leaderboard/fair` with deposit adjustment
-- Extended Position model with risk metrics
-
-### v1.0.0
-- Core position reconstruction
-- Builder attribution tracking
-- Basic leaderboard
-- Docker + PostgreSQL setup
-
----
-
-## 📄 License
-
-MIT License - see [LICENSE](LICENSE) for details.
-
----
-
-## 🤝 Contributing
-
-PRs welcome! Please follow the existing code style and add tests.
-
----
-
-Built with ❤️ for the Hyperliquid Builder Challenge
+MIT. See `LICENSE`.

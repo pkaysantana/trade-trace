@@ -5,7 +5,7 @@ from typing import Optional
 class PositionResponse(BaseModel):
     """
     Position snapshot at a point in time.
-    Extended with risk metrics for bonus features.
+    Extended with risk metrics for analytics fields.
     """
     timeMs: int
     netSize: float
@@ -13,7 +13,7 @@ class PositionResponse(BaseModel):
     tainted: bool = False
     lifecycleId: Optional[int] = None
     
-    # Bonus: Risk Metrics
+    # Risk metrics
     liqPx: Optional[float] = None  # Liquidation price
     marginUsedPct: Optional[float] = None  # 0.0 - 1.0 (margin utilization)
     unrealizedPnl: Optional[float] = None  # Current unrealized PnL

@@ -1,7 +1,6 @@
 import asyncio
 import logging
 from typing import List, Optional, Any
-from decimal import Decimal
 
 # Hyperliquid SDK imports
 try:
@@ -31,12 +30,21 @@ class HLPublicGateway(IDataSource):
         
         :param use_testnet: Boolean to toggle between Mainnet and Testnet.
         """
-        api_url = constants.TESTNET_API_URL if use_testnet else constants.MAINNET_API_URL
-        
-        # 'skip_ws=True' is crucial here as we only need REST endpoints for history
-        # and don't want to spawn background WS threads for this worker.
-        self.info = Info(base_url=api_url, skip_ws=True)
-        logger.info(f"HLPublicGateway initialized. URL: {api_url}")
+        self.api_url = constants.TESTNET_API_URL if use_testnet else constants.MAINNET_API_URL
+        self._info = None
+        logger.info(f"HLPublicGateway configured. URL: {self.api_url}")
+
+    @property
+    def info(self):
+        """Lazily initialize the Hyperliquid SDK client.
+
+        The SDK may perform network work during construction, so we avoid
+        creating it at import/dependency-resolution time. Tests can override
+        the datasource without triggering live API calls.
+        """
+        if self._info is None:
+            self._info = Info(base_url=self.api_url, skip_ws=True)
+        return self._info
 
     async def get_trades(
         self, 
@@ -69,7 +77,6 @@ class HLPublicGateway(IDataSource):
 
         except Exception as e:
             logger.error(f"Failed to fetch trades for {user}: {str(e)}")
-            # In production, you might want to raise a custom DataSourceException here
             return []
 
     def _map_fills_to_trades(self, fills: List[dict]) -> List[TradeResponse]:
@@ -116,8 +123,7 @@ class HLPublicGateway(IDataSource):
 
     async def get_active_users(self, coin: str, start_time: int) -> List[str]:
         """
-        Fetches active users. For now, fetches allMids to verify connectivity 
-        and returns a focused list of test users as requested.
+        Returns a focused sample of active users after a lightweight connectivity check.
         """
         try:
             # The user requested to use allMids.
@@ -127,7 +133,7 @@ class HLPublicGateway(IDataSource):
         except Exception as e:
             logger.warning(f"Failed to fetch allMids: {e}")
 
-        # Return the specific test users requested for Phase 3
+        # Focused sample list; full active-user indexing is future work.
         return [
             "0x31ca8395cf837de08b24da3f660e77761dfb974b", # Test user
             "0xdfc7170a41764724040e34c9c11816f19934145c", # Whale
@@ -150,7 +156,7 @@ class HLPublicGateway(IDataSource):
     ) -> List[dict]:
         """
         Fetches user deposit/withdrawal history using userNonFundingLedgerUpdates.
-        This enables fair competition filtering by tracking capital inflows.
+        This enables deposit-aware analytics by tracking capital inflows.
         """
         from src.core.entities.deposit import DepositResponse
         

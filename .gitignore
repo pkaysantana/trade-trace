@@ -205,3 +205,15 @@ cython_debug/
 marimo/_static/
 marimo/_lsp/
 __marimo__/
+
+# Local diagnostic artifacts
+user.txt
+path.txt
+docker_check.txt
+docker_path.txt
+docker_locations.txt
+docker_loc2.txt
+docker_find.txt
+pip_list.txt
+diagnose.py
+check_docker.ps1

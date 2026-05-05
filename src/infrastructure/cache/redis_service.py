@@ -39,12 +39,13 @@ class RedisService:
             return
         try:
             # Handle Pydantic models & lists
-            if hasattr(value, "dict"):
-                 serialized = value.json()
+            if hasattr(value, "model_dump_json"):
+                 serialized = value.model_dump_json()
             else:
-                 # Custom serializer for lists of objects if needed, 
-                 # or rely on json.dumps default
-                 serialized = json.dumps(value, default=lambda o: o.dict() if hasattr(o, "dict") else str(o))
+                 serialized = json.dumps(
+                     value,
+                     default=lambda o: o.model_dump() if hasattr(o, "model_dump") else str(o),
+                 )
             
             self.client.setex(key, ttl_seconds, serialized)
         except Exception as e:

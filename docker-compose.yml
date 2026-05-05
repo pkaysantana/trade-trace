@@ -9,6 +9,7 @@ services:
       - redis
     environment:
       - DATABASE_URL=postgresql://user:pass@postgres:5432/tradetrace
+      - REDIS_URL=redis://redis:6379/0
 
   postgres:
     image: timescale/timescaledb:latest-pg16

@@ -121,7 +121,7 @@ class LeaderboardService:
         # 1. Get all candidates (from Gateway Stub or DB)
         active_users = await self.db.get_active_users(coin, 0)
         
-        # 2. Calculate PnL for ALL users in parallel (Fast!)
+        # 2. Calculate PnL for all users concurrently
         tasks = [self.calculate_pnl(user, coin) for user in active_users]
         results = await asyncio.gather(*tasks)
 
